@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CheckCircle, Loader2, AlertCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useAuth } from "@/hooks";
+import { PlanType } from "@/types";
 
 export default function CheckoutSuccessPage() {
   const router = useRouter();
@@ -22,15 +23,23 @@ export default function CheckoutSuccessPage() {
   const pollingRef = useRef<NodeJS.Timeout | null>(null);
   const hasStartedPollingRef = useRef(false);
 
-  // Check if subscription has been activated (webhook processed)
+  // Check if purchase has been processed (webhook completed)
+  // For usage-based purchases: credits > 0 or unlimited_until is set or lifetime
   useEffect(() => {
-    if (subscription?.stripeSubscriptionId && isVerifying) {
+    if (!subscription || !isVerifying) return;
+
+    const hasPurchase =
+      subscription.messageCredits > 0 ||
+      subscription.unlimitedUntil !== null ||
+      subscription.plan === PlanType.LIFETIME;
+
+    if (hasPurchase) {
       setIsVerifying(false);
       if (pollingRef.current) {
         clearTimeout(pollingRef.current);
       }
     }
-  }, [subscription?.stripeSubscriptionId, isVerifying]);
+  }, [subscription, isVerifying]);
 
   useEffect(() => {
     // Redirect to login if not authenticated
@@ -125,7 +134,7 @@ export default function CheckoutSuccessPage() {
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
               </div>
               <CardTitle className="text-2xl">Processing Payment</CardTitle>
-              <CardDescription>Please wait while we confirm your subscription...</CardDescription>
+              <CardDescription>Please wait while we confirm your purchase...</CardDescription>
             </>
           ) : error ? (
             <>
@@ -140,8 +149,8 @@ export default function CheckoutSuccessPage() {
               <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10">
                 <CheckCircle className="h-8 w-8 text-green-500" />
               </div>
-              <CardTitle className="text-2xl">Payment Successful!</CardTitle>
-              <CardDescription>Your subscription has been activated successfully.</CardDescription>
+              <CardTitle className="text-2xl">Purchase Confirmed!</CardTitle>
+              <CardDescription>Your purchase has been processed successfully.</CardDescription>
             </>
           )}
         </CardHeader>

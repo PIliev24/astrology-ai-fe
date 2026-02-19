@@ -4,61 +4,32 @@ import { useState } from "react";
 import { useSubscription, useUsage, usePlans, useAuth } from "@/hooks";
 import { SubscriptionCard } from "@/components/subscription/subscription-card";
 import { UsageIndicator } from "@/components/subscription/usage-indicator";
-import { CancelSubscriptionDialog } from "@/components/subscription/cancel-subscription-dialog";
-import { createCheckoutSessionAction, cancelSubscriptionAction, reactivateSubscriptionAction } from "@/actions";
-import { PlanType } from "@/types";
-import { Button } from "@/components/ui/button";
+import { PurchaseDialog } from "@/components/subscription/purchase-dialog";
+import { createCheckoutSessionAction } from "@/actions";
+import { ProductType } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Settings, AlertCircle, Sparkles, Crown, Zap, Star, User, Shield, Check } from "lucide-react";
+import { Loader2, Settings, AlertCircle, Sparkles, Crown, CreditCard, Star, User, Shield, Check } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
-  const { subscription, isLoading: isLoadingSubscription, mutate: mutateSubscription } = useSubscription();
-  const { usage, isLoading: isLoadingUsage, mutate: mutateUsage } = useUsage();
-  const { plans, isLoading: isLoadingPlans } = usePlans();
+  const { subscription, isLoading: isLoadingSubscription } = useSubscription();
+  const { usage, isLoading: isLoadingUsage } = useUsage();
+  const { products, isLoading: isLoadingPlans } = usePlans();
   const { user } = useAuth();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [showPurchaseDialog, setShowPurchaseDialog] = useState(false);
 
-  const currentPlanDetails = plans.find(plan => plan.type === subscription?.plan);
-
-  const getPlanIcon = (planType: PlanType) => {
-    switch (planType) {
-      case PlanType.PRO:
-        return Crown;
-      case PlanType.BASIC:
-        return Zap;
-      default:
-        return Sparkles;
-    }
-  };
-
-  const getPlanGradient = (planType: PlanType) => {
-    switch (planType) {
-      case PlanType.PRO:
-        return "from-celestial-gold to-celestial-copper";
-      case PlanType.BASIC:
-        return "from-celestial-violet to-celestial-teal";
-      default:
-        return "from-celestial-indigo to-celestial-violet";
-    }
-  };
-
-  const handleUpgrade = async (plan: PlanType) => {
-    if (plan === PlanType.FREE) {
-      setError("Cannot upgrade to free tier. Please cancel your subscription instead.");
-      return;
-    }
-
+  const handlePurchase = async (product: ProductType) => {
     setIsProcessing(true);
     setError(null);
 
     try {
-      const result = await createCheckoutSessionAction(plan);
+      const result = await createCheckoutSessionAction(product);
 
       if (result.success && result.data) {
         window.location.href = result.data.checkoutUrl;
@@ -72,78 +43,27 @@ export default function SettingsPage() {
     }
   };
 
-  const handleCancel = async () => {
-    setIsProcessing(true);
-    setError(null);
-
-    try {
-      const result = await cancelSubscriptionAction();
-
-      if (result.success) {
-        await mutateSubscription();
-        await mutateUsage();
-        setShowCancelDialog(false);
-      } else {
-        setError(result.error || "Failed to cancel subscription");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "An unexpected error occurred");
-    } finally {
-      setIsProcessing(false);
+  const getProductIcon = (productType: ProductType) => {
+    switch (productType) {
+      case ProductType.LIFETIME:
+        return Crown;
+      case ProductType.PACK_10:
+        return CreditCard;
+      default:
+        return Sparkles;
     }
   };
 
-  const handleReactivate = async () => {
-    if (!subscription) {
-      setError("No subscription found");
-      return;
-    }
-
-    setIsProcessing(true);
-    setError(null);
-
-    try {
-      if (subscription.currentPeriodEnd) {
-        const periodEnd = new Date(subscription.currentPeriodEnd);
-        const now = new Date();
-
-        if (periodEnd < now) {
-          const result = await createCheckoutSessionAction(subscription.plan);
-
-          if (result.success && result.data) {
-            window.location.href = result.data.checkoutUrl;
-            return;
-          } else {
-            setError(result.error || "Failed to create checkout session");
-            setIsProcessing(false);
-            return;
-          }
-        }
-      }
-
-      const result = await reactivateSubscriptionAction();
-
-      if (result.success) {
-        await mutateSubscription();
-        await mutateUsage();
-      } else {
-        if (result.error?.includes("period has ended") || result.error?.includes("create a new subscription")) {
-          const checkoutResult = await createCheckoutSessionAction(subscription.plan);
-
-          if (checkoutResult.success && checkoutResult.data) {
-            window.location.href = checkoutResult.data.checkoutUrl;
-            return;
-          } else {
-            setError(checkoutResult.error || "Failed to create checkout session");
-          }
-        } else {
-          setError(result.error || "Failed to restore subscription");
-        }
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "An unexpected error occurred");
-    } finally {
-      setIsProcessing(false);
+  const getProductGradient = (productType: ProductType) => {
+    switch (productType) {
+      case ProductType.LIFETIME:
+        return "from-celestial-gold to-celestial-copper";
+      case ProductType.WEEK_1:
+        return "from-celestial-violet to-celestial-teal";
+      case ProductType.DAY_1:
+        return "from-celestial-indigo to-celestial-violet";
+      default:
+        return "from-blue-500 to-cyan-500";
     }
   };
 
@@ -162,7 +82,7 @@ export default function SettingsPage() {
     );
   }
 
-  if (!subscription || !usage || !currentPlanDetails) {
+  if (!subscription || !usage) {
     return (
       <div className="min-h-full bg-background relative">
         <div className="container mx-auto px-4 py-8 max-w-4xl">
@@ -191,7 +111,7 @@ export default function SettingsPage() {
             </div>
             <div>
               <h1 className="font-display text-3xl font-bold text-gradient-gold">Settings</h1>
-              <p className="text-foreground/70">Manage your subscription and account preferences</p>
+              <p className="text-foreground/70">Manage your account and purchases</p>
             </div>
           </div>
         </div>
@@ -209,14 +129,11 @@ export default function SettingsPage() {
             <div className="space-y-4">
               <div className="flex items-center gap-2">
                 <Star className="h-4 w-4 text-celestial-gold" />
-                <h2 className="font-display text-xl font-semibold text-gradient-gold">Current Subscription</h2>
+                <h2 className="font-display text-xl font-semibold text-gradient-gold">Current Status</h2>
               </div>
               <SubscriptionCard
                 subscription={subscription}
-                planDetails={currentPlanDetails}
-                onUpgrade={handleUpgrade}
-                onCancel={() => setShowCancelDialog(true)}
-                onReactivate={handleReactivate}
+                onBuyMore={() => setShowPurchaseDialog(true)}
                 isLoading={isProcessing}
               />
             </div>
@@ -228,14 +145,7 @@ export default function SettingsPage() {
               </div>
               <UsageIndicator
                 usage={usage}
-                plan={subscription.plan}
-                onUpgradeClick={() => {
-                  const currentIndex = plans.findIndex(p => p.type === subscription.plan);
-                  const nextPlan = plans[currentIndex + 1];
-                  if (nextPlan) {
-                    handleUpgrade(nextPlan.type);
-                  }
-                }}
+                onBuyMoreClick={() => setShowPurchaseDialog(true)}
               />
             </div>
 
@@ -283,30 +193,24 @@ export default function SettingsPage() {
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <Crown className="h-4 w-4 text-celestial-gold" />
-              <h2 className="font-display text-xl font-semibold text-gradient-gold">Available Plans</h2>
+              <h2 className="font-display text-xl font-semibold text-gradient-gold">Available Packages</h2>
             </div>
             <div className="space-y-4">
-              {plans.map(plan => {
-                const isCurrentPlan = plan.type === subscription.plan;
-                const isUpgrade =
-                  (subscription.plan === PlanType.FREE && plan.type === PlanType.BASIC) ||
-                  (subscription.plan === PlanType.BASIC && plan.type === PlanType.PRO);
-                const isDowngrade =
-                  (subscription.plan === PlanType.PRO && plan.type === PlanType.BASIC) ||
-                  (subscription.plan === PlanType.BASIC && plan.type === PlanType.FREE);
-                const Icon = getPlanIcon(plan.type);
+              {products.map(product => {
+                const Icon = getProductIcon(product.type);
+                const isLifetime = product.type === ProductType.LIFETIME;
 
                 return (
                   <Card
-                    key={plan.type}
+                    key={product.type}
                     className={cn(
                       "celestial-card transition-all duration-300 hover-lift overflow-hidden",
-                      isCurrentPlan && "zodiac-border-glow"
+                      isLifetime && "zodiac-border-glow"
                     )}
                   >
-                    {plan.type === PlanType.PRO && (
+                    {isLifetime && (
                       <div className="absolute top-3 right-3">
-                        <Badge className="gradient-gold text-primary-foreground text-xs border-0">Popular</Badge>
+                        <Badge className="gradient-gold text-primary-foreground text-xs border-0">Best Value</Badge>
                       </div>
                     )}
                     <CardHeader className="pb-3">
@@ -314,79 +218,61 @@ export default function SettingsPage() {
                         <div
                           className={cn(
                             "w-10 h-10 rounded-lg bg-gradient-to-br flex items-center justify-center",
-                            getPlanGradient(plan.type)
+                            getProductGradient(product.type)
                           )}
                         >
                           <Icon className="h-5 w-5 text-white" />
                         </div>
                         <div className="flex-1">
-                          <div className="flex items-center justify-between">
-                            <CardTitle className="font-display text-lg">{plan.name}</CardTitle>
-                            {isCurrentPlan && (
-                              <Badge variant="outline" className="text-xs zodiac-border">
-                                Current
-                              </Badge>
-                            )}
-                          </div>
-                          <CardDescription className="text-xs">{plan.description}</CardDescription>
+                          <CardTitle className="font-display text-lg">{product.name}</CardTitle>
+                          <CardDescription className="text-xs">{product.description}</CardDescription>
                         </div>
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <div className="flex items-baseline gap-1">
                         <span className="text-2xl font-bold text-gradient-gold">
-                          {plan.price === 0 ? "Free" : `€${(plan.price / 100).toFixed(2)}`}
+                          {`€${(product.price / 100).toFixed(2)}`}
                         </span>
-                        {plan.price > 0 && <span className="text-sm text-muted-foreground">/{plan.interval}</span>}
+                        <span className="text-sm text-muted-foreground">one-time</span>
                       </div>
 
-                      <ul className="space-y-2">
-                        {plan.features.slice(0, 3).map((feature, index) => (
-                          <li key={index} className="flex items-start gap-2 text-sm">
-                            <Check className="h-4 w-4 text-celestial-gold shrink-0 mt-0.5" />
-                            <span className="text-muted-foreground">{feature.name}</span>
-                          </li>
-                        ))}
-                        {plan.features.length > 3 && (
-                          <li className="text-xs text-muted-foreground/70 pl-6">
-                            +{plan.features.length - 3} more features
-                          </li>
-                        )}
-                      </ul>
-
-                      {!isCurrentPlan && (
-                        <Button
-                          className={cn(
-                            "w-full",
-                            isUpgrade ? "gradient-gold text-primary-foreground hover-glow" : "zodiac-border"
+                      {product.features.length > 0 && (
+                        <ul className="space-y-2">
+                          {product.features.slice(0, 3).map((feature, index) => (
+                            <li key={index} className="flex items-start gap-2 text-sm">
+                              <Check className="h-4 w-4 text-celestial-gold shrink-0 mt-0.5" />
+                              <span className="text-muted-foreground">{feature.name}</span>
+                            </li>
+                          ))}
+                          {product.features.length > 3 && (
+                            <li className="text-xs text-muted-foreground/70 pl-6">
+                              +{product.features.length - 3} more
+                            </li>
                           )}
-                          variant={isUpgrade ? "default" : "outline"}
-                          onClick={() => {
-                            if (plan.type === PlanType.FREE) {
-                              setShowCancelDialog(true);
-                            } else {
-                              handleUpgrade(plan.type);
-                            }
-                          }}
-                          disabled={isProcessing}
-                        >
-                          {isProcessing ? (
-                            <>
-                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                              Processing...
-                            </>
-                          ) : isUpgrade ? (
-                            <>
-                              <Zap className="mr-2 h-4 w-4" />
-                              Upgrade
-                            </>
-                          ) : isDowngrade ? (
-                            "Downgrade"
-                          ) : (
-                            "Select Plan"
-                          )}
-                        </Button>
+                        </ul>
                       )}
+
+                      <Button
+                        className={cn(
+                          "w-full",
+                          isLifetime
+                            ? "gradient-gold text-primary-foreground hover-glow"
+                            : ""
+                        )}
+                        variant={isLifetime ? "default" : "outline"}
+                        onClick={() => handlePurchase(product.type)}
+                        disabled={isProcessing}
+                      >
+                        {isProcessing ? (
+                          <>
+                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            Processing...
+                          </>
+                        ) : (
+                          `Buy ${product.name}`
+                        )}
+                      </Button>
                     </CardContent>
                   </Card>
                 );
@@ -395,15 +281,12 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {subscription && (
-          <CancelSubscriptionDialog
-            open={showCancelDialog}
-            onOpenChange={setShowCancelDialog}
-            subscription={subscription}
-            onConfirm={handleCancel}
-            isLoading={isProcessing}
-          />
-        )}
+        <PurchaseDialog
+          open={showPurchaseDialog}
+          onOpenChange={setShowPurchaseDialog}
+          onSelectProduct={handlePurchase}
+          isLoading={isProcessing}
+        />
       </div>
     </div>
   );

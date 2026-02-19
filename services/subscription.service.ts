@@ -1,5 +1,5 @@
 import { api } from "./api-client";
-import { SubscriptionResponse, UsageResponse, CheckoutRequest, CheckoutResponse, PlansListResponse } from "@/types";
+import { SubscriptionResponse, UsageResponse, CheckoutRequest, CheckoutResponse, ProductsListResponse } from "@/types";
 import { ENDPOINTS } from "@/constants";
 
 export async function getSubscription(): Promise<SubscriptionResponse> {
@@ -14,14 +14,6 @@ export async function createCheckoutSession(request: CheckoutRequest): Promise<C
   return api.post<CheckoutResponse>(ENDPOINTS.SUBSCRIPTIONS.CHECKOUT, request);
 }
 
-export async function cancelSubscription(): Promise<SubscriptionResponse> {
-  return api.post<SubscriptionResponse>(ENDPOINTS.SUBSCRIPTIONS.CANCEL, {});
-}
-
-export async function reactivateSubscription(): Promise<SubscriptionResponse> {
-  return api.post<SubscriptionResponse>(ENDPOINTS.SUBSCRIPTIONS.REACTIVATE, {});
-}
-
-export async function getPlans(): Promise<PlansListResponse> {
-  return api.get<PlansListResponse>(ENDPOINTS.SUBSCRIPTIONS.PLANS);
+export async function getPlans(): Promise<ProductsListResponse> {
+  return api.get<ProductsListResponse>(ENDPOINTS.SUBSCRIPTIONS.PLANS);
 }

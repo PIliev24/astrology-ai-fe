@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Send, Loader2, AlertCircle, Sparkles, Zap } from "lucide-react";
 import { ChartSelector } from "./chart-selector";
-import { BirthChartResponse, PlanType } from "@/types";
+import { BirthChartResponse, PlanType, ProductType } from "@/types";
 import { cn } from "@/lib/utils";
 import { useSubscription, useUsage } from "@/hooks";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { createCheckoutSessionAction } from "@/actions";
-import { UpgradePlanDialog } from "@/components/subscription/upgrade-plan-dialog";
+import { PurchaseDialog } from "@/components/subscription/purchase-dialog";
 
 interface ChatInputProps {
   onSendMessage: (content: string) => void;
@@ -23,12 +23,6 @@ interface ChatInputProps {
 
 const MAX_LENGTH = 2000;
 
-const PLAN_LIMITS: Record<PlanType, number> = {
-  [PlanType.FREE]: 1,
-  [PlanType.BASIC]: 3,
-  [PlanType.PRO]: Infinity,
-};
-
 export function ChatInput({
   onSendMessage,
   charts,
@@ -39,9 +33,9 @@ export function ChatInput({
 }: ChatInputProps) {
   const [input, setInput] = useState("");
   const [isUpgrading, setIsUpgrading] = useState(false);
-  const [showUpgradeDialog, setShowUpgradeDialog] = useState(false);
+  const [showPurchaseDialog, setShowPurchaseDialog] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const { subscription, isLoading: isLoadingSubscription } = useSubscription();
+  const { isLoading: isLoadingSubscription } = useSubscription();
   const { usage, isLoading: isLoadingUsage } = useUsage();
 
   useEffect(() => {
@@ -51,25 +45,38 @@ export function ChatInput({
     }
   }, [input]);
 
-  const plan = subscription?.plan || PlanType.FREE;
-  const limit = usage?.message_limit ?? PLAN_LIMITS[plan];
-  const remaining = usage?.messages_remaining ?? (limit === null || limit === Infinity ? null : limit);
-  const messageCount = usage?.message_count ?? 0;
-  const isLimitReached = limit !== null && limit !== Infinity && (remaining === null || remaining <= 0);
-  const isWarning =
-    limit !== null && limit !== Infinity && remaining !== null && remaining > 0 && remaining <= Math.ceil(limit * 0.25);
-  const canSendMessage = limit === null || limit === Infinity || (remaining !== null && remaining > 0);
+  const effectivePlan = usage?.effective_plan ?? PlanType.FREE;
 
-  const hoursUntilReset = usage?.reset_at ? Math.ceil((new Date(usage.reset_at).getTime() - Date.now()) / 3600000) : 0;
+  // Calculate limits based on effective plan
+  const isLimitReached = (() => {
+    if (effectivePlan === PlanType.UNLIMITED || effectivePlan === PlanType.LIFETIME) return false;
+    if (effectivePlan === PlanType.CREDITS) return (usage?.message_credits ?? 0) <= 0;
+    // FREE
+    return (usage?.free_messages_remaining ?? 0) <= 0;
+  })();
 
-  const handleUpgrade = () => {
-    setShowUpgradeDialog(true);
+  const canSendMessage = !isLimitReached;
+
+  const remaining = (() => {
+    if (effectivePlan === PlanType.CREDITS) return usage?.message_credits ?? 0;
+    if (effectivePlan === PlanType.FREE) return usage?.free_messages_remaining ?? 0;
+    return null; // unlimited
+  })();
+
+  const isWarning = effectivePlan === PlanType.CREDITS && remaining !== null && remaining > 0 && remaining <= 3;
+
+  const hoursUntilReset = usage?.window_reset_at
+    ? Math.ceil((new Date(usage.window_reset_at).getTime() - Date.now()) / 3600000)
+    : 0;
+
+  const handleBuyMore = () => {
+    setShowPurchaseDialog(true);
   };
 
-  const handlePlanSelected = async (selectedPlan: PlanType) => {
+  const handleProductSelected = async (product: ProductType) => {
     setIsUpgrading(true);
     try {
-      const result = await createCheckoutSessionAction(selectedPlan);
+      const result = await createCheckoutSessionAction(product);
       if (result.success && result.data) {
         window.location.href = result.data.checkoutUrl;
       }
@@ -109,6 +116,10 @@ export function ChatInput({
     );
   }
 
+  const limitReachedText = effectivePlan === PlanType.FREE
+    ? `Message limit reached. Resets in ${hoursUntilReset} hour${hoursUntilReset !== 1 ? "s" : ""}.`
+    : "No credits remaining.";
+
   return (
     <div className="space-y-3">
       {/* Chart selector */}
@@ -121,13 +132,10 @@ export function ChatInput({
         <Alert className="border-destructive/30 bg-destructive/5">
           <AlertCircle className="h-4 w-4 text-destructive" />
           <AlertDescription className="flex items-center justify-between gap-4">
-            <span className="text-destructive">
-              Daily limit reached ({messageCount}/{limit}). Resets in {hoursUntilReset} hour
-              {hoursUntilReset !== 1 ? "s" : ""}.
-            </span>
+            <span className="text-destructive">{limitReachedText}</span>
             <Button
               size="sm"
-              onClick={handleUpgrade}
+              onClick={handleBuyMore}
               disabled={isUpgrading}
               className="shrink-0 gradient-gold text-primary-foreground"
             >
@@ -139,7 +147,7 @@ export function ChatInput({
               ) : (
                 <>
                   <Zap className="h-3 w-3 mr-2" />
-                  Upgrade
+                  Get more messages
                 </>
               )}
             </Button>
@@ -147,41 +155,42 @@ export function ChatInput({
         </Alert>
       )}
 
-      {/* Warning alert (low remaining) */}
+      {/* Warning alert (low credits) */}
       {isWarning && !isLimitReached && (
         <Alert className="border-celestial-gold/30 bg-celestial-gold/5">
           <Sparkles className="h-4 w-4 text-celestial-gold" />
           <AlertDescription className="flex items-center justify-between gap-4">
             <span className="text-celestial-gold">
-              {remaining} message{remaining !== 1 ? "s" : ""} remaining today.
+              {remaining} credit{remaining !== 1 ? "s" : ""} remaining.
             </span>
             <Button
               size="sm"
               variant="outline"
-              onClick={handleUpgrade}
+              onClick={handleBuyMore}
               disabled={isUpgrading}
               className="shrink-0 border-celestial-gold/30 text-celestial-gold hover:bg-celestial-gold/10"
             >
-              {isUpgrading ? "Processing..." : "Upgrade"}
+              {isUpgrading ? "Processing..." : "Get more"}
             </Button>
           </AlertDescription>
         </Alert>
       )}
 
-      {/* Usage indicator */}
-      {limit !== null && limit !== Infinity && !isLimitReached && remaining !== null && (
+      {/* Credits indicator */}
+      {effectivePlan === PlanType.CREDITS && !isLimitReached && remaining !== null && !isWarning && (
         <div className="flex items-center justify-between text-xs px-1">
           <span className="text-muted-foreground">
-            {remaining} of {limit} message{remaining !== 1 ? "s" : ""} remaining
+            {remaining} credit{remaining !== 1 ? "s" : ""} remaining
           </span>
-          <div className="flex items-center gap-2">
-            <div className="w-24 h-1.5 bg-muted rounded-full overflow-hidden">
-              <div
-                className={cn("h-full rounded-full transition-all", isWarning ? "bg-celestial-gold" : "gradient-gold")}
-                style={{ width: `${Math.max(0, Math.min(100, (remaining / limit) * 100))}%` }}
-              />
-            </div>
-          </div>
+        </div>
+      )}
+
+      {/* Free plan indicator */}
+      {effectivePlan === PlanType.FREE && !isLimitReached && remaining !== null && (
+        <div className="flex items-center justify-between text-xs px-1">
+          <span className="text-muted-foreground">
+            {remaining} of 1 message remaining
+          </span>
         </div>
       )}
 
@@ -200,7 +209,7 @@ export function ChatInput({
             !isConnected
               ? "Connecting to the cosmos..."
               : isLimitReached
-                ? "Daily limit reached. Upgrade to continue..."
+                ? "Get more messages to continue..."
                 : "Ask the stars for guidance..."
           }
           disabled={!isConnected || isLoading || isLimitReached}
@@ -251,12 +260,11 @@ export function ChatInput({
         </span>
       </div>
 
-      {/* Upgrade Plan Dialog */}
-      <UpgradePlanDialog
-        open={showUpgradeDialog}
-        onOpenChange={setShowUpgradeDialog}
-        currentPlan={plan}
-        onSelectPlan={handlePlanSelected}
+      {/* Purchase Dialog */}
+      <PurchaseDialog
+        open={showPurchaseDialog}
+        onOpenChange={setShowPurchaseDialog}
+        onSelectProduct={handleProductSelected}
         isLoading={isUpgrading}
       />
     </div>

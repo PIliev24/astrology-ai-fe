@@ -13,13 +13,11 @@ async function fetchSubscription(): Promise<SubscriptionResponse> {
 function transformSubscription(response: SubscriptionResponse): Subscription {
   return {
     id: response.id,
-    userId: undefined, // Not provided in API response
     plan: response.plan,
     isActive: response.is_active ?? false,
     stripeCustomerId: response.stripe_customer_id,
-    stripeSubscriptionId: response.stripe_subscription_id ?? null,
-    stripePriceId: null, // Not provided in API response
-    currentPeriodEnd: response.current_period_end ?? null,
+    messageCredits: response.message_credits ?? 0,
+    unlimitedUntil: response.unlimited_until ?? null,
     createdAt: response.created_at,
     updatedAt: response.updated_at,
   };

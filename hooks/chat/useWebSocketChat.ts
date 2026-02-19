@@ -5,10 +5,10 @@ import { getWebSocketUrl } from "@/lib/env";
 import { getAuthTokens } from "@/lib/client-storage";
 import { ENDPOINTS } from "@/constants";
 import { ChatMessageRequest, ChatMessageResponse, ConnectionResponse, ErrorResponse, PlanType } from "@/types";
-import { useAuth, useSubscription, useUsage } from "@/hooks";
+import { useAuth, useUsage } from "@/hooks";
 import { isAuthenticated } from "@/services/auth.service";
 import { toast } from "sonner";
-import { createCheckoutSessionAction } from "@/actions";
+import { useRouter } from "next/navigation";
 
 import { ToolCallMetadata } from "@/types";
 
@@ -50,31 +50,26 @@ export function useWebSocketChat(options?: UseWebSocketChatOptions) {
 
   // Hooks
   const { isAuthenticated: userAuthenticated } = useAuth();
-  const { subscription } = useSubscription();
   const { usage, mutate: mutateUsage } = useUsage();
+  const router = useRouter();
 
   // Memoized values
   const canSendMessage = useMemo(() => {
-    if (!usage || !subscription) return true;
-    const limit = usage.message_limit;
-    const remaining = usage.messages_remaining;
-    return limit === null || limit === Infinity || (remaining !== null && remaining > 0);
-  }, [usage, subscription]);
+    if (!usage) return true;
+    const effectivePlan = usage.effective_plan;
+    if (effectivePlan === PlanType.UNLIMITED || effectivePlan === PlanType.LIFETIME) return true;
+    if (effectivePlan === PlanType.CREDITS) return usage.message_credits > 0;
+    // FREE
+    return (usage.free_messages_remaining ?? 0) > 0;
+  }, [usage]);
 
-  // Handle upgrade action
-  const handleUpgrade = useCallback(async () => {
-    const plan = subscription?.plan || PlanType.FREE;
-    const nextPlan = plan === PlanType.FREE ? PlanType.BASIC : PlanType.PRO;
-    const result = await createCheckoutSessionAction(nextPlan);
-    if (result.success && result.data) {
-      window.location.href = result.data.checkoutUrl;
-    } else {
-      toast.error("Failed to create checkout session");
-    }
-  }, [subscription?.plan]);
+  // Handle upgrade action — navigate to settings to purchase
+  const handleUpgrade = useCallback(() => {
+    router.push("/settings");
+  }, [router]);
 
-  // Handle message limit exceeded error
-  const handleLimitExceeded = useCallback(
+  // Handle purchase required error
+  const handlePurchaseRequired = useCallback(
     (errorResponse: ErrorResponse) => {
       // Remove the last user message from UI since it wasn't processed
       setMessages(prev => {
@@ -88,14 +83,14 @@ export function useWebSocketChat(options?: UseWebSocketChatOptions) {
       // Refresh usage data
       mutateUsage();
 
-      // Show error with upgrade option
+      // Show error with purchase option
       const errorMessage =
         (errorResponse as unknown as { message?: string }).message ||
-        "Daily message limit reached. Upgrade to continue chatting.";
+        "Message limit reached. Purchase a pack to continue.";
       toast.error(errorMessage, {
         duration: 5000,
         action: {
-          label: "Upgrade",
+          label: "Get messages",
           onClick: handleUpgrade,
         },
       });
@@ -202,9 +197,9 @@ export function useWebSocketChat(options?: UseWebSocketChatOptions) {
           // Stop loading state
           setIsLoading(false);
 
-          // Handle message limit exceeded error specifically
-          if (errorResponse.error === "message_limit_exceeded") {
-            handleLimitExceeded(errorResponse);
+          // Handle purchase required error
+          if (errorResponse.error === "purchase_required") {
+            handlePurchaseRequired(errorResponse);
           } else {
             // Handle other errors generically
             const errorMessage =
@@ -218,7 +213,7 @@ export function useWebSocketChat(options?: UseWebSocketChatOptions) {
         toast.error("Failed to parse server response");
       }
     },
-    [handleLimitExceeded]
+    [handlePurchaseRequired]
   );
 
   // Handle WebSocket close
@@ -370,10 +365,10 @@ export function useWebSocketChat(options?: UseWebSocketChatOptions) {
       // Check usage limits before sending (client-side pre-check)
       // This provides immediate feedback, but backend is the source of truth
       if (!canSendMessage) {
-        toast.error("Daily message limit reached. Please upgrade to continue.", {
+        toast.error("Message limit reached. Purchase a pack to continue.", {
           duration: 5000,
           action: {
-            label: "Upgrade",
+            label: "Get messages",
             onClick: handleUpgrade,
           },
         });

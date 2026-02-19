@@ -36,12 +36,8 @@ export const MESSAGES = {
   subscription: {
     fetchError: "Failed to load subscription details.",
     checkoutError: "Failed to start checkout process.",
-    cancelSuccess: "Your subscription has been cancelled.",
-    cancelError: "Failed to cancel subscription. Please try again.",
-    reactivateSuccess: "Your subscription has been reactivated!",
-    reactivateError: "Failed to reactivate subscription. Please try again.",
-    usageLimitReached: "You have reached your usage limit for this period.",
-    upgradePrompt: "Upgrade your plan for unlimited readings.",
+    purchaseSuccess: "Purchase confirmed! Your messages have been added.",
+    purchaseLimitReached: "Message limit reached. Purchase a pack to continue.",
   },
 
   websocket: {
