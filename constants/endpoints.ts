@@ -27,4 +27,9 @@ export const ENDPOINTS = {
   WEBHOOKS: {
     STRIPE: "/webhooks/stripe",
   },
+  REFERRALS: {
+    MY_LINK: "/referrals/my-link",
+    CHECK: (code: string) => `/referrals/check/${code}`,
+    COMPLETE: "/referrals/complete",
+  },
 } as const;

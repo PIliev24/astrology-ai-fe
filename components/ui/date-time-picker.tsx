@@ -1,11 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDownIcon } from "lucide-react";
+import { useState, useMemo } from "react";
+import { CalendarIcon } from "lucide-react";
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { cn } from "@/lib/utils";
 
 interface DateTimePickerProps {
   value?: Date;
@@ -13,75 +17,154 @@ interface DateTimePickerProps {
   disabled?: boolean;
 }
 
-export function DateTimePicker({ value, onChange, disabled }: DateTimePickerProps) {
-  const [open, setOpen] = useState(false);
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const MINUTES = Array.from({ length: 60 }, (_, i) => i);
 
-  // Derive time value from the value prop
-  const timeValue = value
-    ? `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}:${String(value.getSeconds()).padStart(2, "0")}`
-    : "00:00:00";
+function TimeSelectors({
+  hour,
+  minute,
+  onHourChange,
+  onMinuteChange,
+  disabled,
+}: {
+  hour: number;
+  minute: number;
+  onHourChange: (h: number) => void;
+  onMinuteChange: (m: number) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="flex-1">
+        <label className="text-muted-foreground mb-1 block text-xs">Hour</label>
+        <Select value={String(hour)} onValueChange={(v) => onHourChange(Number(v))} disabled={disabled}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {HOURS.map((h) => (
+              <SelectItem key={h} value={String(h)}>
+                {String(h).padStart(2, "0")}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <span className="text-muted-foreground mt-5 text-lg">:</span>
+      <div className="flex-1">
+        <label className="text-muted-foreground mb-1 block text-xs">Minute</label>
+        <Select value={String(minute)} onValueChange={(v) => onMinuteChange(Number(v))} disabled={disabled}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {MINUTES.map((m) => (
+              <SelectItem key={m} value={String(m)}>
+                {String(m).padStart(2, "0")}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  );
+}
+
+function DateTimePickerContent({
+  value,
+  onChange,
+  disabled,
+  onClose,
+}: DateTimePickerProps & { onClose?: () => void }) {
+  const hour = value ? value.getHours() : 0;
+  const minute = value ? value.getMinutes() : 0;
 
   const handleDateSelect = (selectedDate: Date | null) => {
     if (!selectedDate) {
       onChange(undefined);
-      setOpen(false);
       return;
     }
-
-    // Combine date with existing time
-    const [hours, minutes, seconds] = timeValue.split(":").map(Number);
     const newDate = new Date(selectedDate);
-    newDate.setHours(hours || 0, minutes || 0, seconds || 0, 0);
+    newDate.setHours(hour, minute, 0, 0);
     onChange(newDate);
-    setOpen(false);
   };
 
-  const handleTimeChange = (time: string) => {
-    if (value) {
-      const [hours, minutes, seconds] = time.split(":").map(Number);
-      const newDate = new Date(value);
-      newDate.setHours(hours || 0, minutes || 0, seconds || 0, 0);
-      onChange(newDate);
-    } else {
-      // If no date is selected, create a date with today's date and the selected time
-      const [hours, minutes, seconds] = time.split(":").map(Number);
-      const newDate = new Date();
-      newDate.setHours(hours || 0, minutes || 0, seconds || 0, 0);
-      onChange(newDate);
-    }
+  const handleHourChange = (h: number) => {
+    const base = value ? new Date(value) : new Date();
+    base.setHours(h, minute, 0, 0);
+    onChange(base);
+  };
+
+  const handleMinuteChange = (m: number) => {
+    const base = value ? new Date(value) : new Date();
+    base.setHours(hour, m, 0, 0);
+    onChange(base);
   };
 
   return (
-    <div className="flex gap-4">
-      <div className="flex-1">
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              id="date-picker"
-              className="justify-between font-normal w-full"
-              disabled={disabled}
-            >
-              {value ? value.toLocaleDateString() : "Pick a date"}
-              <ChevronDownIcon className="h-4 w-4" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-auto overflow-hidden p-0" align="start">
-            <Calendar mode="single" selected={value} onSelect={handleDateSelect} />
-          </PopoverContent>
-        </Popover>
-      </div>
-      <div>
-        <Input
-          type="time"
-          id="time-picker"
-          step="1"
-          value={timeValue}
-          onChange={e => handleTimeChange(e.target.value)}
-          className="bg-background appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+    <div className="flex flex-col gap-3 p-3">
+      <Calendar mode="single" selected={value} onSelect={handleDateSelect} disabled={disabled} />
+      <div className="border-t pt-3">
+        <TimeSelectors
+          hour={hour}
+          minute={minute}
+          onHourChange={handleHourChange}
+          onMinuteChange={handleMinuteChange}
           disabled={disabled}
         />
       </div>
+      {onClose && (
+        <Button variant="outline" size="sm" onClick={onClose} className="mt-1 w-full">
+          Done
+        </Button>
+      )}
     </div>
+  );
+}
+
+export function DateTimePicker({ value, onChange, disabled }: DateTimePickerProps) {
+  const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
+
+  const formattedValue = useMemo(() => {
+    if (!value) return "Select date & time";
+    return format(value, "d MMM yyyy, HH:mm");
+  }, [value]);
+
+  const triggerButton = (
+    <Button
+      variant="outline"
+      className={cn("w-full justify-start text-left font-normal", !value && "text-muted-foreground")}
+      disabled={disabled}
+    >
+      <CalendarIcon className="mr-2 h-4 w-4" />
+      {formattedValue}
+    </Button>
+  );
+
+  if (isMobile) {
+    return (
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerTrigger asChild>{triggerButton}</DrawerTrigger>
+        <DrawerContent>
+          <DrawerTitle className="sr-only">Select date and time</DrawerTitle>
+          <DateTimePickerContent
+            value={value}
+            onChange={onChange}
+            disabled={disabled}
+            onClose={() => setOpen(false)}
+          />
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <DateTimePickerContent value={value} onChange={onChange} disabled={disabled} />
+      </PopoverContent>
+    </Popover>
   );
 }

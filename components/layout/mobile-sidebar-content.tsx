@@ -14,7 +14,7 @@ import {
   LogOut,
   ChevronDown,
   Trash2,
-  Settings,
+  ChevronRight,
   Sparkles,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme";
@@ -98,7 +98,7 @@ function MobileChartItem({ chart, isExpanded, onToggle, onClose }: MobileChartIt
         <div className="group relative">
           <Button
             variant="ghost"
-            className="w-full hover:bg-celestial-gold/15 transition-colors justify-start text-left h-auto py-2.5 px-3 rounded-lg"
+            className="w-full hover:bg-celestial-gold/15 transition-colors justify-start text-left h-auto py-2 px-3 rounded-lg"
             onClick={onToggle}
             aria-label={`Toggle ${chart.name} conversations`}
           >
@@ -109,12 +109,12 @@ function MobileChartItem({ chart, isExpanded, onToggle, onClose }: MobileChartIt
                   isExpanded && "rotate-180"
                 )}
               />
-              <div className="w-8 h-8 rounded-lg gradient-gold flex items-center justify-center shrink-0">
-                <Sparkles className="h-4 w-4 text-primary-foreground" />
+              <div className="w-7 h-7 rounded-lg gradient-gold flex items-center justify-center shrink-0">
+                <Sparkles className="h-3.5 w-3.5 text-primary-foreground" />
               </div>
               <div
                 className="flex-1 min-w-0"
-                onClick={e => {
+                onClick={(e) => {
                   e.stopPropagation();
                   router.push(`/chart/${chart.id}`);
                   onClose();
@@ -128,7 +128,7 @@ function MobileChartItem({ chart, isExpanded, onToggle, onClose }: MobileChartIt
           <Button
             variant="ghost"
             size="icon"
-            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 hover:bg-destructive/10"
+            className="absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0 hover:bg-destructive/10"
             onClick={handleChartDeleteClick}
             aria-label={`Delete chart ${chart.name}`}
           >
@@ -144,12 +144,12 @@ function MobileChartItem({ chart, isExpanded, onToggle, onClose }: MobileChartIt
             ) : conversations.length === 0 ? (
               <div className="py-2 px-2 text-xs text-muted-foreground italic">No conversations yet</div>
             ) : (
-              conversations.map(conversation => {
+              conversations.map((conversation) => {
                 const relativeTime = formatDistanceToNow(new Date(conversation.updated_at), { addSuffix: true });
                 return (
                   <div
                     key={conversation.id}
-                    className="group/conv flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-celestial-gold/15 transition-colors cursor-pointer"
+                    className="group/conv flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-celestial-gold/15 transition-colors cursor-pointer"
                   >
                     <button
                       className="flex-1 min-w-0 text-left"
@@ -163,8 +163,8 @@ function MobileChartItem({ chart, isExpanded, onToggle, onClose }: MobileChartIt
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6 opacity-0 group-hover/conv:opacity-100 transition-opacity shrink-0 hover:bg-destructive/10"
-                      onClick={e => handleDeleteClick(e, conversation.id)}
+                      className="h-6 w-6 opacity-100 md:opacity-0 md:group-hover/conv:opacity-100 transition-opacity shrink-0 hover:bg-destructive/10"
+                      onClick={(e) => handleDeleteClick(e, conversation.id)}
                       aria-label={`Delete conversation ${conversation.title || "Untitled"}`}
                     >
                       <Trash2 className="h-3 w-3 text-destructive" />
@@ -228,7 +228,7 @@ export function MobileSidebarContent({ onClose }: MobileSidebarContentProps) {
   const [expandedCharts, setExpandedCharts] = useState<Set<string>>(new Set());
 
   const toggleChartExpansion = (chartId: string) => {
-    setExpandedCharts(prev => {
+    setExpandedCharts((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(chartId)) {
         newSet.delete(chartId);
@@ -255,7 +255,7 @@ export function MobileSidebarContent({ onClose }: MobileSidebarContentProps) {
     if (name) {
       return name
         .split(" ")
-        .map(n => n[0])
+        .map((n) => n[0])
         .join("")
         .toUpperCase()
         .slice(0, 2);
@@ -268,54 +268,49 @@ export function MobileSidebarContent({ onClose }: MobileSidebarContentProps) {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Profile Section */}
-      <div className="pt-6 pb-4 px-4 border-b border-border/70">
-        <div className="flex flex-col items-center gap-3">
-          <Avatar className="h-20 w-20 border-2 border-celestial-gold/30 zodiac-glow">
-            <AvatarFallback className="gradient-gold text-primary-foreground font-semibold text-lg">
-              {getInitials(user?.name, user?.email)}
-            </AvatarFallback>
-          </Avatar>
-          <div className="text-center">
-            <p className="font-display text-sm text-gradient-gold">{user?.name || "Star Seeker"}</p>
-            <p className="text-xs text-muted-foreground mt-1">{user?.email}</p>
-          </div>
+      {/* Compact Profile Row */}
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border/70">
+        <Avatar className="h-8 w-8 border border-celestial-gold/30 shrink-0">
+          <AvatarFallback className="gradient-gold text-primary-foreground font-semibold text-xs">
+            {getInitials(user?.name, user?.email)}
+          </AvatarFallback>
+        </Avatar>
+        <div className="flex-1 min-w-0">
+          <p className="font-display text-sm text-gradient-gold truncate">{user?.name || "Star Seeker"}</p>
+          <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
         </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 shrink-0"
+          onClick={() => {
+            router.push("/settings");
+            onClose();
+          }}
+          aria-label="Settings"
+        >
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </Button>
       </div>
 
-      {/* New Natal Chart Button */}
-      <div className="border-b border-border/70 p-4">
+      {/* Compact Action Buttons Row */}
+      <div className="flex items-center gap-2 px-4 py-3 border-b border-border/70">
         <CreateChartDialog>
-          <Button
-            className="w-full gradient-gold text-primary-foreground"
-            size="sm"
-            aria-label="Create new birth chart"
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            New Natal Chart
+          <Button className="flex-1 gradient-gold text-primary-foreground" size="sm">
+            <Plus className="h-4 w-4 mr-1.5" />
+            New Chart
           </Button>
         </CreateChartDialog>
-      </div>
-
-      {/* New Reading Button */}
-      <div className="border-b border-border/70 p-4">
-        <Button
-          className="w-full zodiac-border"
-          variant="outline"
-          size="sm"
-          aria-label="New chat"
-          onClick={handleNewChat}
-        >
-          <MessageSquare className="h-4 w-4 mr-2" />
+        <Button className="flex-1 zodiac-border" variant="outline" size="sm" onClick={handleNewChat}>
+          <MessageSquare className="h-4 w-4 mr-1.5" />
           New Reading
         </Button>
       </div>
 
       {/* Chart History */}
       <div className="flex flex-1 flex-col min-h-0">
-        <div className="px-4 py-3 border-b border-border/70">
+        <div className="px-4 py-2.5">
           <h3 className="text-xs font-medium text-celestial-gold uppercase tracking-wider">Your Charts</h3>
-          <span className="text-xs text-muted-foreground">(Previous chats)</span>
         </div>
         <ScrollArea className="flex-1 scrollbar-cosmic">
           {isLoading ? (
@@ -323,14 +318,13 @@ export function MobileSidebarContent({ onClose }: MobileSidebarContentProps) {
               <Loader2 className="h-5 w-5 animate-spin text-celestial-gold" />
             </div>
           ) : charts.length === 0 ? (
-            <div className="py-8 text-center px-3">
-              <Sparkles className="h-8 w-8 mx-auto text-celestial-gold/40 mb-2" />
+            <div className="py-6 text-center px-3">
+              <Sparkles className="h-6 w-6 mx-auto text-celestial-gold/40 mb-2" />
               <p className="text-sm text-muted-foreground">No charts yet</p>
-              <p className="text-xs text-muted-foreground mt-1">Create your first natal chart</p>
             </div>
           ) : (
-            <div className="space-y-1 py-3 px-3">
-              {charts.map(chart => (
+            <div className="space-y-0.5 py-1 px-3">
+              {charts.map((chart) => (
                 <MobileChartItem
                   key={chart.id}
                   chart={chart}
@@ -344,30 +338,19 @@ export function MobileSidebarContent({ onClose }: MobileSidebarContentProps) {
         </ScrollArea>
       </div>
 
-      {/* Settings and Sign Out */}
-      <div className="border-t border-border/70 p-4 space-y-2">
-        <div className="flex items-center gap-2 px-1 pb-2">
+      {/* Bottom: Theme + Sign Out inline */}
+      <div className="border-t border-border/70 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
           <ThemeToggle />
-          <span className="text-sm text-muted-foreground">Theme</span>
         </div>
         <Button
-          variant="outline"
-          className="w-full h-12 rounded-lg zodiac-border hover:bg-celestial-gold/15"
-          onClick={() => {
-            router.push("/settings");
-            onClose();
-          }}
-        >
-          <Settings className="h-4 w-4 mr-2" />
-          <span className="text-base font-medium">Settings</span>
-        </Button>
-        <Button
-          variant="outline"
-          className="w-full h-12 rounded-lg border-destructive/30 hover:bg-destructive/10 text-destructive"
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:bg-destructive/10"
           onClick={handleLogout}
         >
-          <LogOut className="h-4 w-4 mr-2" />
-          <span className="text-base font-medium">Sign out</span>
+          <LogOut className="h-4 w-4 mr-1.5" />
+          Sign out
         </Button>
       </div>
     </div>

@@ -64,7 +64,18 @@ export default async function ZodiacSignPage({ params }: Props) {
     Water: "bg-blue-500/20 text-blue-600 dark:text-blue-400",
   };
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: `${sign.name} Zodiac Sign - Traits, Compatibility & More`,
+    description: sign.description,
+    author: { "@type": "Organization", name: "Aistrology" },
+    publisher: { "@type": "Organization", name: "Aistrology", url: "https://aistrology.eu" },
+  };
+
   return (
+    <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
     <div className="container mx-auto px-4 py-12">
       {/* Breadcrumb */}
       <nav className="mb-8">
@@ -257,5 +268,6 @@ export default async function ZodiacSignPage({ params }: Props) {
         </div>
       </div>
     </div>
+    </>
   );
 }

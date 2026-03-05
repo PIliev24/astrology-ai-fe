@@ -2,7 +2,7 @@
 
 import { ChatMessage as ChatMessageType } from "@/hooks/chat/useWebSocketChat";
 import { Button } from "@/components/ui/button";
-import { User, Stars, Copy, Check, Sparkles } from "lucide-react";
+import { User, Stars, Copy, Check, Sparkles, Share2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,6 +20,30 @@ export function ChatMessage({ message }: ChatMessageProps) {
     setCopied(true);
     toast.success("Copied to clipboard");
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleShare = async () => {
+    // Extract a shareable excerpt (first 200 chars)
+    const excerpt =
+      message.content.length > 200 ? message.content.slice(0, 200) + "..." : message.content;
+
+    const shareData = {
+      title: "My Aistrology Reading",
+      text: `${excerpt}\n\nGet your own AI astrology reading at aistrology.eu`,
+      url: "https://aistrology.eu",
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch {
+        // User cancelled share or share failed
+      }
+    } else {
+      // Fallback: copy to clipboard
+      await navigator.clipboard.writeText(`${excerpt}\n\n— Aistrology (aistrology.eu)`);
+      toast.success("Reading copied to clipboard for sharing");
+    }
   };
 
   return (
@@ -70,7 +94,7 @@ export function ChatMessage({ message }: ChatMessageProps) {
 
         {/* Action buttons for AI messages */}
         {!isUser && (
-          <div className="flex items-center gap-2 px-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <div className="flex items-center gap-2 px-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300">
             <Button
               variant="ghost"
               size="sm"
@@ -90,8 +114,17 @@ export function ChatMessage({ message }: ChatMessageProps) {
               )}
             </Button>
 
-            {/* Optional: Add more actions */}
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-celestial-gold/15 rounded-lg"
+              onClick={handleShare}
+            >
+              <Share2 className="h-3.5 w-3.5 mr-1.5" />
+              Share
+            </Button>
+
+            <div className="hidden md:flex items-center gap-1 text-xs text-muted-foreground">
               <Sparkles className="h-3 w-3" />
               <span>AI Response</span>
             </div>

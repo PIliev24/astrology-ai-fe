@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSubscription, useUsage, usePlans, useAuth } from "@/hooks";
+import { api } from "@/services/api-client";
+import { ENDPOINTS } from "@/constants";
 import { SubscriptionCard } from "@/components/subscription/subscription-card";
 import { UsageIndicator } from "@/components/subscription/usage-indicator";
 import { PurchaseDialog } from "@/components/subscription/purchase-dialog";
@@ -11,7 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Settings, AlertCircle, Sparkles, Crown, CreditCard, Star, User, Shield, Check } from "lucide-react";
+import { Loader2, Settings, AlertCircle, Sparkles, Crown, CreditCard, Star, User, Shield, Check, Gift, Copy } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +25,34 @@ export default function SettingsPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPurchaseDialog, setShowPurchaseDialog] = useState(false);
+  const [referralUrl, setReferralUrl] = useState<string | null>(null);
+  const [referralStats, setReferralStats] = useState({ total: 0, successful: 0 });
+  const [referralCopied, setReferralCopied] = useState(false);
+  const [loadingReferral, setLoadingReferral] = useState(false);
+
+  const loadReferralLink = async () => {
+    setLoadingReferral(true);
+    try {
+      const data = (await api.get(ENDPOINTS.REFERRALS.MY_LINK)) as {
+        referral_url: string;
+        total_referrals: number;
+        successful_referrals: number;
+      };
+      setReferralUrl(data.referral_url);
+      setReferralStats({ total: data.total_referrals, successful: data.successful_referrals });
+    } catch {
+      // Silently fail - referral is optional
+    } finally {
+      setLoadingReferral(false);
+    }
+  };
+
+  const copyReferralLink = async () => {
+    if (!referralUrl) return;
+    await navigator.clipboard.writeText(referralUrl);
+    setReferralCopied(true);
+    setTimeout(() => setReferralCopied(false), 2000);
+  };
 
   const handlePurchase = async (product: ProductType) => {
     setIsProcessing(true);
@@ -185,6 +215,67 @@ export default function SettingsPage() {
                       <p className="text-xs text-foreground/60">Password managed via authentication provider</p>
                     </div>
                   </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Referral Program */}
+            <div className="space-y-4">
+              <div className="flex items-center gap-2">
+                <Gift className="h-4 w-4 text-celestial-gold" />
+                <h2 className="font-display text-xl font-semibold text-gradient-gold">Share & Get Free Messages</h2>
+              </div>
+              <Card className="celestial-card">
+                <CardHeader>
+                  <CardTitle className="font-display text-lg">Invite Friends</CardTitle>
+                  <CardDescription>
+                    Share your referral link and both you and your friend get 3 free messages when they sign up.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {referralUrl ? (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 rounded-lg bg-muted/50 px-3 py-2 text-sm font-mono truncate">
+                          {referralUrl}
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={copyReferralLink}
+                          className="shrink-0"
+                        >
+                          {referralCopied ? (
+                            <Check className="h-4 w-4 text-green-500" />
+                          ) : (
+                            <Copy className="h-4 w-4" />
+                          )}
+                        </Button>
+                      </div>
+                      <div className="flex gap-4 text-sm text-muted-foreground">
+                        <span>Total invites: {referralStats.total}</span>
+                        <span>Successful: {referralStats.successful}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <Button
+                      onClick={loadReferralLink}
+                      disabled={loadingReferral}
+                      className="gradient-gold text-primary-foreground"
+                    >
+                      {loadingReferral ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Generating...
+                        </>
+                      ) : (
+                        <>
+                          <Gift className="mr-2 h-4 w-4" />
+                          Get My Referral Link
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             </div>

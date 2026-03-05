@@ -5,8 +5,9 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 import useSWRMutation from "swr/mutation";
 import { signupAction } from "@/actions";
-import { HOOK_KEYS } from "@/constants";
+import { HOOK_KEYS, ENDPOINTS } from "@/constants";
 import { useRouter } from "next/navigation";
+import { api } from "@/services/api-client";
 
 export const signupSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -39,7 +40,17 @@ export function useSignup() {
   });
 
   const { trigger, isMutating, error, reset } = useSWRMutation(HOOK_KEYS.SIGNUP, signupMutation, {
-    onSuccess: () => {
+    onSuccess: async () => {
+      // Complete referral if code exists in session
+      try {
+        const refCode = sessionStorage.getItem("referral_code");
+        if (refCode) {
+          await api.post(ENDPOINTS.REFERRALS.COMPLETE, { referral_code: refCode });
+          sessionStorage.removeItem("referral_code");
+        }
+      } catch {
+        // Non-critical, don't block navigation
+      }
       router.push("/dashboard");
       router.refresh();
     },

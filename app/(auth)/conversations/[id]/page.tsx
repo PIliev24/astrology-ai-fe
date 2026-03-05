@@ -58,14 +58,14 @@ export default function ConversationDetailPage() {
     <div className="flex flex-col h-full min-h-0">
       {/* Header */}
       <div className="border-b bg-background backdrop-blur supports-backdrop-filter:bg-background/60">
-        <div className="container max-w-4xl mx-auto px-4 py-4">
-          <div className="flex items-center gap-4">
+        <div className="container max-w-4xl mx-auto px-4 py-2 md:py-4">
+          <div className="flex items-center gap-3 md:gap-4">
             <Button variant="ghost" size="icon" onClick={() => router.push("/dashboard")}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div className="flex-1 min-w-0">
-              <h1 className="text-xl font-semibold truncate">{conversation.title || "Untitled Conversation"}</h1>
-              <div className="flex items-center gap-2 mt-1">
+              <h1 className="text-base md:text-xl font-semibold truncate">{conversation.title || "Untitled Conversation"}</h1>
+              <div className="flex items-center gap-2 mt-0.5 md:mt-1">
                 <p className="text-xs text-muted-foreground">Created {createdDate}</p>
                 {conversation.updated_at !== conversation.created_at && (
                   <>
@@ -76,16 +76,23 @@ export default function ConversationDetailPage() {
               </div>
             </div>
             {conversation.birth_chart_ids && conversation.birth_chart_ids.length > 0 && (
-              <div className="flex gap-2">
-                {conversation.birth_chart_ids.map(chartId => {
-                  const chart = charts.find(c => c.id === chartId);
-                  return chart ? (
-                    <Badge key={chartId} variant="secondary">
-                      {chart.name}
-                    </Badge>
-                  ) : null;
-                })}
-              </div>
+              <>
+                {/* Mobile: show count badge */}
+                <Badge variant="secondary" className="md:hidden">
+                  {conversation.birth_chart_ids.length} chart{conversation.birth_chart_ids.length !== 1 ? "s" : ""}
+                </Badge>
+                {/* Desktop: show individual chart badges */}
+                <div className="hidden md:flex gap-2">
+                  {conversation.birth_chart_ids.map(chartId => {
+                    const chart = charts.find(c => c.id === chartId);
+                    return chart ? (
+                      <Badge key={chartId} variant="secondary">
+                        {chart.name}
+                      </Badge>
+                    ) : null;
+                  })}
+                </div>
+              </>
             )}
           </div>
         </div>

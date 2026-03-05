@@ -248,14 +248,14 @@ export function ChatInput({
 
       {/* Helper text */}
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-        <span className="flex items-center gap-1.5">
+        <span className="hidden md:flex items-center gap-1.5">
           <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">Enter</kbd>
           <span>to send</span>
           <span className="text-border">|</span>
           <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">Shift+Enter</kbd>
           <span>for new line</span>
         </span>
-        <span className={cn(input.length > MAX_LENGTH * 0.9 && "text-celestial-gold")}>
+        <span className={cn("ml-auto", input.length > MAX_LENGTH * 0.9 && "text-celestial-gold")}>
           {input.length} / {MAX_LENGTH}
         </span>
       </div>
